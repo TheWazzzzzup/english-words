@@ -17,7 +17,7 @@ const today=()=>fmt(new Date());
 const addDays=(s,n)=>{const [y,m,d]=s.split("-").map(Number);return fmt(new Date(y,m-1,d+n))};
 
 /* ---------- state ---------- */
-const blank=()=>({words:{},points:0,streak:0,lastDay:null,newDay:null,newCount:{},cardsRev:false});
+const blank=()=>({words:{},streak:0,lastDay:null,newDay:null,newCount:{},cardsRev:false});
 let S=blank();
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){}
 if(typeof S.newCount!=="object")S.newCount={};
@@ -90,7 +90,7 @@ function renderSide(){
   const due=dueWords(0).length,started=ALL.filter(w=>st(w)&&!isLearned(w)).length,learned=ALL.filter(isLearned).length;
   const streak=S.lastDay===today()||S.lastDay===addDays(today(),-1)?S.streak:0;
   side.innerHTML=`
-    <div class="topline"><span>🔥 ${streak?`<span class="mono">${streak}</span> ${streak===1?"יום":"ימים ברצף"}`:"מתחילים רצף היום"}</span><span>⭐ <span class="mono">${S.points}</span></span></div>
+    <div class="topline"><span>🔥 ${streak?`<span class="mono">${streak}</span> ${streak===1?"יום":"ימים ברצף"}`:"מתחילים רצף היום"}</span></div>
     <div class="hello">${greeting()}</div>
     <div class="split"><div><b class="mono">${due}</b><span>לחזרה היום</span></div><div><b class="mono">${started}</b><span>בתהליך</span></div><div><b class="mono">${learned}</b><span>נלמדו</span></div></div>
     <div class="nav"><button class="link" data-go="home">החבילות</button><button class="link" data-go="list">כל המילים</button><button class="link" data-go="settings">התקדמות והגדרות</button></div>`;
@@ -130,7 +130,7 @@ let R=null; // running session
 function startSession(mode,queue,free,deck){
   if(!queue.length){toast("אין מילים לתרגול כרגע");return}
   if(free)toast("סיימת את החבילה הזאת להיום. זה תרגול חופשי");
-  R={mode,deck,queue:queue.slice(),i:0,free,points:0,combo:0,right:0,wrong:0,missed:new Set(),repeats:{},answered:null,flipped:false,choices:null};
+  R={mode,deck,queue:queue.slice(),i:0,free,combo:0,right:0,wrong:0,missed:new Set(),repeats:{},answered:null,flipped:false,choices:null};
   setView(mode);prep();render();
 }
 function cur(){return R.queue[R.i]}
@@ -157,7 +157,7 @@ function render(){if(!R)return renderHome();if(R.i>=R.queue.length)return render
 function header(){
   return `<div class="bar"><button class="x" data-act="quit" aria-label="חזרה לבית">✕</button>
     <span class="combo">${R.combo>=2?`🔥 ${R.combo} ברצף`:""}</span>
-    <span>${R.mode==="game"?`⭐ <span class="mono">${R.points}</span> · `:""}<span class="mono">${Math.min(R.i+1,R.queue.length)} / ${R.queue.length}</span></span></div>
+    <span><span class="mono">${Math.min(R.i+1,R.queue.length)} / ${R.queue.length}</span></span></div>
     <div class="progress"><span style="width:${R.i/R.queue.length*100}%"></span></div>`;
 }
 const exHtml=w=>`<div class="ex"><div class="e">${w.ex}</div><div class="h">${w.exHe}</div></div>`;
@@ -168,7 +168,7 @@ function renderGame(){
   const box=boxOf(w);
   let fb="",fbc="feedback";
   if(a){
-    if(a.ok){fbc+=" good";fb=R.free?`נכון! +${a.pts}`:(isLearned(w)?`נכון! +${a.pts} · המילה נלמדה ✓`:`נכון! +${a.pts} · קופסה ${box}, חוזרת ${DAYS_TXT(CFG.interval[box])}`)}
+    if(a.ok){fbc+=" good";fb=R.free?"נכון!":(isLearned(w)?"נכון! המילה נלמדה ✓":`נכון! קופסה ${box}, חוזרת ${DAYS_TXT(CFG.interval[box])}`)}
     else{fbc+=" bad";fb=`${a.k<0?"לא נורא":"כמעט"}. ${R.free?"נחזור עליה בסוף.":"המילה חוזרת לקופסה 1 ותופיע שוב היום."}`}
   }
   main.innerHTML=`${header()}
@@ -185,11 +185,10 @@ function renderGame(){
 function answer(k){
   if(!R||R.mode!=="game"||R.answered)return;
   const w=cur(),right=boxOf(w)>=3?w.en:w.he,ok=k>=0&&R.choices[k]===right;
-  const pts=ok?10+Math.min(R.combo,10)*2:0;
   const boxBefore=boxOf(w);
-  R.points+=pts;S.points+=pts;R.combo=ok?R.combo+1:0;
+  R.combo=ok?R.combo+1:0;
   finishWord(ok?"ok":"bad");
-  R.answered={k,ok,pts,box:ok?boxBefore:boxBefore};
+  R.answered={k,ok,box:boxBefore};
   render();
 }
 
@@ -213,7 +212,7 @@ function renderCards(){
 function flip(){if(R&&R.mode==="cards"&&R.i<R.queue.length){R.flipped=!R.flipped;render()}}
 function rate(r){
   if(!R||R.mode!=="cards"||!R.flipped)return;
-  if(r==="ok"){R.combo++;S.points+=5}else R.combo=0;
+  if(r==="ok")R.combo++;else R.combo=0;
   finishWord(r);next();
 }
 
@@ -224,7 +223,6 @@ function renderDone(){
     <div class="center" style="display:grid;gap:6px;margin-top:12px">
       <div class="big mono">${R.right}/${total}</div>
       <div>${R.wrong===0?"מושלם! 🎉":R.right>=R.wrong?"כל הכבוד!":"התחלה טובה. החזרות עושות את העבודה."}</div>
-      ${R.mode==="game"?`<div class="muted">⭐ <span class="mono">${R.points}</span> נקודות בסבב</div>`:""}
     </div>
     ${missed.length?`<h3 style="font-family:var(--f-body);font-size:1rem">${R.free?"כדאי לחזור עליהן":"חוזרות בקרוב"}</h3>
       <div class="wordrows">${missed.map(w=>`<div class="wordrow"><span>${w.he}</span><span class="en">${w.en}</span></div>`).join("")}</div>`:""}
@@ -253,7 +251,7 @@ function summaryText(){
   const hard=ALL.filter(w=>st(w)&&st(w).wrong>0).sort((a,b)=>st(b).wrong-st(a).wrong).slice(0,10);
   const byBox=[1,2,3,4,5].map(b=>`קופסה ${b}: ${started.filter(w=>boxOf(w)===b).length}`).join(" · ");
   return [`סיכום אוצר מילים · ${today()}`,
-    `רצף: ${S.streak===1?"יום אחד":S.streak+" ימים"} · נקודות: ${S.points}`,
+    `רצף: ${S.streak===1?"יום אחד":S.streak+" ימים"} · תרגול אחרון: ${S.lastDay||"עוד לא"}`,
     `נלמדו: ${learned.length} · בתהליך: ${started.length} · עוד לא התחילו: ${notYet.length}`,
     byBox,
     ...deckIds().map(d=>{const a=accuracy(d),ws=deckWords(d);return `${deckName(d)}: ${ws.filter(isLearned).length}/${ws.length} נלמדו${a===null?"":` · הצלחה ${a}%`}`}),
@@ -269,6 +267,7 @@ function renderSettings(){
       <span class="hint">מעתיקים ושולחים בוואטסאפ.</span></div>
     <div class="deck"><h3>איפוס</h3>
       <span class="hint">ההתקדמות שמורה רק בדפדפן הזה, במכשיר הזה. איפוס מוחק אותה.</span>
+      <span class="hint">באייפון: כדי שההתקדמות לא תימחק, פותחים את האפליקציה תמיד מהאייקון במסך הבית (שיתוף ← הוספה למסך הבית), ולא מספארי.</span>
       <div class="row-actions"><button class="link danger" data-act="reset">${resetArmed?"בטוחה? לחצי שוב למחיקה":"איפוס כל ההתקדמות"}</button></div></div>`;
 }
 
