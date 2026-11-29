@@ -9,8 +9,9 @@ It runs in the browser on a phone or a computer, with no install and no account.
   it comes back after 1, 3, 7 or 14 days. A wrong answer sends it back to box 1.
 - Boxes 1–2 ask English → Hebrew, box 3 and up ask Hebrew → English.
 - Decks are open to pick freely. Each shows its difficulty (easy / medium / hard),
-  words due today, and the learner's own success rate.
-- Up to 7 new words per deck per day, 15 words per session. A mixed review collects
+  how many words wait for review, and the learner's own success rate.
+- No daily limit: rounds of 12 words (due words first, then new ones), as many rounds
+  as she likes. When nothing is waiting, a round practises the weakest words. A mixed review collects
   due words from all decks.
 
 Progress is saved in the browser (localStorage) on that device only.
