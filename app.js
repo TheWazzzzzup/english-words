@@ -5,8 +5,8 @@
 const CFG={
   interval:{1:0,2:1,3:3,4:7,5:14}, // days until next review after landing in a box
   learnedDays:30,                   // right answer in box 5 -> learned, check again in 30 days
-  newPerDay:7, sessionMax:15, freeSize:10,
-  unlockShare:.8,                   // next deck opens when 80% of the previous deck reached box 3
+  newPerDay:7,                      // new words per deck per day
+  sessionMax:15, freeSize:10,
 };
 const KEY="vocab-trainer-v1";
 const DAYS_TXT=n=>n===0?"שוב היום":n===1?"מחר":`בעוד ${n} ימים`;
@@ -17,9 +17,10 @@ const today=()=>fmt(new Date());
 const addDays=(s,n)=>{const [y,m,d]=s.split("-").map(Number);return fmt(new Date(y,m-1,d+n))};
 
 /* ---------- state ---------- */
-const blank=()=>({words:{},points:0,streak:0,lastDay:null,newDay:null,newCount:0,unlockAll:false,cardsRev:false});
+const blank=()=>({words:{},points:0,streak:0,lastDay:null,newDay:null,newCount:{},cardsRev:false});
 let S=blank();
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){}
+if(typeof S.newCount!=="object")S.newCount={};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 const st=w=>S.words[w.en];
@@ -28,23 +29,24 @@ const boxOf=w=>st(w)?st(w).box:startBox(w);
 const isLearned=w=>!!(st(w)&&st(w).learned);
 const deckWords=d=>ALL.filter(w=>w.d===d);
 const deckIds=()=>[...new Set(ALL.map(w=>w.d))].sort();
-function unlocked(d){
-  if(S.unlockAll||d===deckIds()[0])return true;
-  const prev=deckWords(d-1);if(!prev.length)return true;
-  return unlocked(d-1)&&prev.filter(w=>boxOf(w)>=3||isLearned(w)).length/prev.length>=CFG.unlockShare;
-}
-const pool=()=>ALL.filter(w=>unlocked(w.d));
-const dueWords=()=>pool().filter(w=>st(w)&&st(w).due<=today());
-const newLeft=()=>Math.max(0,CFG.newPerDay-(S.newDay===today()?S.newCount:0));
-const newWords=()=>pool().filter(w=>!st(w));
+const deckName=d=>(DECKS[d]&&DECKS[d].name)||"חבילה "+d;
+const LEVEL={1:"קל",2:"בינוני",3:"קשה"};
+const pool=d=>d?deckWords(d):ALL;
+const dueWords=d=>pool(d).filter(w=>st(w)&&st(w).due<=today());
+const newLeft=d=>Math.max(0,CFG.newPerDay-(S.newDay===today()?(S.newCount[d]||0):0));
+const newWords=d=>pool(d).filter(w=>!st(w));
+const todayCount=d=>Math.min(dueWords(d).length+Math.min(newLeft(d),newWords(d).length),CFG.sessionMax);
+/* her own accuracy on a deck, from right/wrong answers so far */
+function accuracy(d){let r=0,t=0;deckWords(d).forEach(w=>{if(st(w)){r+=st(w).right;t+=st(w).right+st(w).wrong}});return t?Math.round(r/t*100):null}
 const shuffle=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
 
-function todayQueue(){
-  const due=shuffle(dueWords()).sort((a,b)=>boxOf(a)-boxOf(b));
-  const fresh=newWords().slice(0,newLeft());
+/* d = deck number, or 0 for "review everything that's due" (no new words) */
+function todayQueue(d){
+  const due=shuffle(dueWords(d)).sort((a,b)=>boxOf(a)-boxOf(b));
+  const fresh=d?newWords(d).slice(0,newLeft(d)):[];
   return [...due,...fresh].slice(0,CFG.sessionMax);
 }
-function freeQueue(){return shuffle(pool()).slice(0,CFG.freeSize)}
+function freeQueue(d){return shuffle(pool(d)).slice(0,CFG.freeSize)}
 
 function touchDay(){
   const t=today();if(S.lastDay===t)return;
@@ -55,8 +57,8 @@ function grade(w,result){
   const t=today();
   if(!st(w)){
     S.words[w.en]={box:startBox(w),due:t,right:0,wrong:0};
-    if(S.newDay!==t){S.newDay=t;S.newCount=0}
-    S.newCount++;
+    if(S.newDay!==t){S.newDay=t;S.newCount={}}
+    S.newCount[w.d]=(S.newCount[w.d]||0)+1;
   }
   const s=st(w);
   if(result==="ok"){
@@ -85,50 +87,50 @@ const pillFor=w=>{
 
 /* ---------- side panel (stats + decks + nav) ---------- */
 function renderSide(){
-  const due=dueWords().length,fresh=Math.min(newLeft(),newWords().length),todayN=Math.min(due+fresh,CFG.sessionMax);
-  const learned=ALL.filter(isLearned).length;
+  const due=dueWords(0).length,started=ALL.filter(w=>st(w)&&!isLearned(w)).length,learned=ALL.filter(isLearned).length;
   const streak=S.lastDay===today()||S.lastDay===addDays(today(),-1)?S.streak:0;
   side.innerHTML=`
     <div class="topline"><span>🔥 ${streak?`<span class="mono">${streak}</span> ${streak===1?"יום":"ימים ברצף"}`:"מתחילים רצף היום"}</span><span>⭐ <span class="mono">${S.points}</span></span></div>
     <div class="hello">${greeting()}</div>
-    <div class="today"><small>להיום</small><span class="n mono" style="text-align:right">${todayN}</span><small>${todayN?`מילים · בערך ${Math.max(2,Math.round(todayN*.6))} דקות`:"סיימת להיום 🎉"}</small></div>
-    <div class="split"><div><b class="mono">${due}</b><span>לחזרה</span></div><div><b class="mono">${fresh}</b><span>חדשות</span></div><div><b class="mono">${learned}</b><span>נלמדו</span></div></div>
-    ${deckIds().map(d=>{
-      const ws=deckWords(d),open=unlocked(d);
-      const counts=[1,2,3,4,5].map(b=>ws.filter(w=>!isLearned(w)&&boxOf(w)===b).length);
-      const done=ws.filter(isLearned).length;
-      return `<div class="deck${open?"":" locked"}"><h3><span>${DECKS[d]||"חבילה "+d}</span><span class="mono muted">${ws.length}</span></h3>
-        <div class="boxes" title="כמה מילים בכל קופסה, 1 עד 5">${counts.map((c,i)=>`<i class="b${i+1}">${c}</i>`).join("")}</div>
-        <span class="hint">${open?(done?`${done} נלמדו עד הסוף`:"קופסה 1 = חדש · קופסה 5 = כמעט נלמד"):"🔒 נפתחת כשרוב החבילה הקודמת מגיעה לקופסה 3"}</span></div>`;
-    }).join("")}
-    <div class="nav"><button class="link" data-go="home">בית</button><button class="link" data-go="list">כל המילים</button><button class="link" data-go="settings">התקדמות והגדרות</button></div>`;
+    <div class="split"><div><b class="mono">${due}</b><span>לחזרה היום</span></div><div><b class="mono">${started}</b><span>בתהליך</span></div><div><b class="mono">${learned}</b><span>נלמדו</span></div></div>
+    <div class="nav"><button class="link" data-go="home">החבילות</button><button class="link" data-go="list">כל המילים</button><button class="link" data-go="settings">התקדמות והגדרות</button></div>`;
 }
 side.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
 
 /* ---------- home ---------- */
+function deckCard(d){
+  const ws=deckWords(d),info=DECKS[d]||{},lvl=info.level||1;
+  const counts=[1,2,3,4,5].map(b=>ws.filter(w=>st(w)&&!isLearned(w)&&boxOf(w)===b).length);
+  const fresh=ws.filter(w=>!st(w)).length,done=ws.filter(isLearned).length,n=todayCount(d),acc=accuracy(d);
+  return `<div class="deck deck-pick">
+    <div class="deck-top"><h3><span>${deckName(d)}</span></h3><span class="lvl l${lvl}" title="רמת קושי">${"●".repeat(lvl)}${"○".repeat(3-lvl)} ${LEVEL[lvl]}</span></div>
+    <span class="hint">${info.desc||""} · <span class="mono">${ws.length}</span> מילים</span>
+    <div class="boxes" title="חדשות, ואז קופסאות 1 עד 5, ואז נלמדו"><i class="new">${fresh}</i>${counts.map((c,i)=>`<i class="b${i+1}">${c}</i>`).join("")}<i class="b5 done">✓${done}</i></div>
+    <div class="deck-meta"><span>${n?`<b class="mono">${n}</b> מילים להיום`:"סיימת להיום ✓"}</span><span>${acc===null?"עוד לא התחלת":`הצלחה <b class="mono">${acc}%</b>`}</span></div>
+    <div class="deck-btns"><button class="mode primary" data-mode="game" data-deck="${d}">🎮 משחק</button><button class="mode" data-mode="cards" data-deck="${d}">🃏 כרטיסיות</button></div>
+  </div>`;
+}
 function renderHome(){
   setView("home");renderSide();
-  const q=todayQueue();
+  const due=dueWords(0).length;
   main.innerHTML=`
-    <h2 class="home-title">${q.length?"איך מתרגלים היום?":"התרגול של היום הושלם"}</h2>
-    ${q.length?"":`<div class="donebox">כל הכבוד! אין יותר מילים להיום. אפשר לתרגל חופשי, וזה לא משנה את התזמון.</div>`}
-    <div class="modes">
-      <button class="mode primary" data-mode="game"><span class="ico">🎮</span><b>משחק</b><span>${q.length?`${q.length} מילים · בחירה מתוך 4`:"10 מילים אקראיות"}</span></button>
-      <button class="mode" data-mode="cards"><span class="ico">🃏</span><b>כרטיסיות</b><span>${q.length?"הופכים כרטיס ומדרגים לבד":"חזרה חופשית"}</span></button>
-    </div>
+    ${due?`<button class="mixed" data-mode="game" data-deck="0"><b>🔁 חזרה מעורבת</b><span><span class="mono">${Math.min(due,CFG.sessionMax)}</span> מילים מכל החבילות שמחכות לחזרה</span></button>`:""}
+    <h2 class="home-title">בחרי חבילה</h2>
+    ${deckIds().map(deckCard).join("")}
     <p class="hint">טיפ: מילים חדשות קל יותר ללמוד במשחק. כשמילה כבר מוכרת, הכרטיסיות בודקות אם באמת זוכרים אותה בלי רמזים.</p>`;
 }
 main.addEventListener("click",e=>{
   const m=e.target.closest("[data-mode]");if(!m)return;
-  const q=todayQueue(),free=!q.length;
-  startSession(m.dataset.mode,free?freeQueue():q,free);
+  const d=+m.dataset.deck||0,q=todayQueue(d),free=!q.length;
+  startSession(m.dataset.mode,free?freeQueue(d):q,free,d);
 });
 
 /* ---------- sessions ---------- */
 let R=null; // running session
-function startSession(mode,queue,free){
+function startSession(mode,queue,free,deck){
   if(!queue.length){toast("אין מילים לתרגול כרגע");return}
-  R={mode,queue:queue.slice(),i:0,free,points:0,combo:0,right:0,wrong:0,missed:new Set(),repeats:{},answered:null,flipped:false,choices:null};
+  if(free)toast("סיימת את החבילה הזאת להיום. זה תרגול חופשי");
+  R={mode,deck,queue:queue.slice(),i:0,free,points:0,combo:0,right:0,wrong:0,missed:new Set(),repeats:{},answered:null,flipped:false,choices:null};
   setView(mode);prep();render();
 }
 function cur(){return R.queue[R.i]}
@@ -239,7 +241,7 @@ function renderList(){
   main.innerHTML=`<div class="bar"><button class="x" data-act="home" aria-label="חזרה לבית">✕</button><span>כל המילים</span><span class="mono">${ALL.length}</span></div>
     <input class="search" id="search" type="search" placeholder="חיפוש באנגלית או בעברית" value="${listQuery.replace(/"/g,"&quot;")}">
     ${deckIds().map(d=>{const ws=deckWords(d).filter(match);if(!ws.length)return"";
-      return `<h3 style="font-family:var(--f-body);font-size:1rem">${DECKS[d]||"חבילה "+d}${unlocked(d)?"":" 🔒"}</h3>
+      return `<h3 style="font-family:var(--f-body);font-size:1rem">${deckName(d)} · ${LEVEL[(DECKS[d]||{}).level||1]}</h3>
       <div class="wordrows">${ws.map(w=>`<button class="wordrow" data-say="${w.en}"><span>${w.he}</span><span style="display:flex;gap:8px;align-items:center"><span class="en">${w.en}</span>${pillFor(w)}</span></button>`).join("")}</div>`}).join("")}`;
   const s=$("#search");s.addEventListener("input",()=>{listQuery=s.value;const pos=s.selectionStart;renderList();const n=$("#search");n.focus();n.setSelectionRange(pos,pos)});
 }
@@ -254,6 +256,7 @@ function summaryText(){
     `רצף: ${S.streak===1?"יום אחד":S.streak+" ימים"} · נקודות: ${S.points}`,
     `נלמדו: ${learned.length} · בתהליך: ${started.length} · עוד לא התחילו: ${notYet.length}`,
     byBox,
+    ...deckIds().map(d=>{const a=accuracy(d),ws=deckWords(d);return `${deckName(d)}: ${ws.filter(isLearned).length}/${ws.length} נלמדו${a===null?"":` · הצלחה ${a}%`}`}),
     hard.length?`הכי קשות: ${hard.map(w=>`${w.en} (${st(w).wrong})`).join(", ")}`:"",
   ].filter(Boolean).join("\n");
 }
@@ -264,9 +267,6 @@ function renderSettings(){
       <pre class="ltr" style="white-space:pre-wrap;margin:0;font:500 .8rem var(--f-mono);direction:rtl;text-align:right">${summaryText()}</pre>
       <div class="row-actions"><button class="link" data-act="copy">העתקת הסיכום</button></div>
       <span class="hint">מעתיקים ושולחים בוואטסאפ.</span></div>
-    <div class="deck"><h3>כל החבילות פתוחות</h3>
-      <span class="hint">בדרך כלל חבילה נפתחת רק כשהקודמת כמעט נלמדה. כאן אפשר לפתוח הכל.</span>
-      <div class="row-actions"><button class="link" data-act="unlock">${S.unlockAll?"לנעול שוב לפי ההתקדמות":"לפתוח את כל החבילות"}</button></div></div>
     <div class="deck"><h3>איפוס</h3>
       <span class="hint">ההתקדמות שמורה רק בדפדפן הזה, במכשיר הזה. איפוס מוחק אותה.</span>
       <div class="row-actions"><button class="link danger" data-act="reset">${resetArmed?"בטוחה? לחצי שוב למחיקה":"איפוס כל ההתקדמות"}</button></div></div>`;
@@ -287,7 +287,6 @@ main.addEventListener("click",e=>{
   if(act==="rate"){rate(el.dataset.r);return}
   if(act==="dir-en"||act==="dir-he"){S.cardsRev=act==="dir-he";save();R.flipped=false;render();return}
   if(act==="copy"){const t=summaryText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("הסיכום הועתק")).catch(()=>toast("לא הצלחתי להעתיק. סמני את הטקסט והעתיקי ידנית"));return}
-  if(act==="unlock"){S.unlockAll=!S.unlockAll;save();renderSettings();return}
   if(act==="reset"){
     if(!resetArmed){resetArmed=true;renderSettings();setTimeout(()=>{if(resetArmed){resetArmed=false;if(document.body.dataset.view==="settings")renderSettings()}},4000);return}
     resetArmed=false;S=blank();save();toast("ההתקדמות אופסה");renderSettings();return}

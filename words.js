@@ -63,4 +63,9 @@ window.ALL=[
  {d:3,en:"suffer",he:"לסבול",pos:"v",syn:"pain",ex:"Many people <b>suffer</b> from stress.",exHe:"אנשים רבים סובלים מלחץ."},
  {d:3,en:"evidence",he:"ראיה / הוכחה",pos:"n",ex:"The police found new <b>evidence</b>.",exHe:"המשטרה מצאה ראיות חדשות."}
 ].map(w=>({box:1,...w}));
-window.DECKS={1:"חבילה 1 · בסיס ומילות קישור",2:"חבילה 2 · בסיס מתקדם",3:"חבילה 3 · מילים ל-4 יחידות"};
+/* Decks: level 1 = easy, 2 = medium, 3 = hard */
+window.DECKS={
+  1:{name:"בסיס ומילות קישור",desc:"מילים יומיומיות ומילים שמחברות משפטים",level:1},
+  2:{name:"בסיס מתקדם",desc:"מילים נפוצות בטקסטים",level:2},
+  3:{name:"מילים ל-4 יחידות",desc:"מילים מטקסטים של הבגרות",level:3},
+};
