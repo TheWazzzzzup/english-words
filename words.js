@@ -41,6 +41,10 @@ window.ALL=[
  {d:2,en:"rule",he:"כלל / חוק",pos:"n",ex:"The first <b>rule</b>: no phones in class.",exHe:"הכלל הראשון: בלי טלפונים בכיתה."},
  {d:2,en:"against",he:"נגד",pos:"link",ex:"Most people voted <b>against</b> the plan.",exHe:"רוב האנשים הצביעו נגד התוכנית."},
  {d:2,en:"ill",he:"חולה",pos:"adj",ex:"He was <b>ill</b>, so he stayed in bed.",exHe:"הוא היה חולה, אז הוא נשאר במיטה."},
+ {d:2,en:"serious",he:"רציני / חמור",pos:"adj",ex:"The doctor said the illness is not <b>serious</b>.",exHe:"הרופא אמר שהמחלה לא חמורה."},
+ {d:2,en:"free",he:"חינם / חופשי",pos:"adj",ex:"The museum is <b>free</b> on Saturdays.",exHe:"המוזיאון בחינם בשבתות."},
+ {d:2,en:"damage",he:"להזיק / לפגוע / נזק",pos:"v",ex:"Smoking can <b>damage</b> your lungs.",exHe:"עישון יכול להזיק לריאות."},
+ {d:2,en:"hire",he:"להעסיק / לגייס לעבודה",pos:"v",ex:"The company <b>hired</b> twenty new workers.",exHe:"החברה גייסה עשרים עובדים חדשים."},
  // deck 3: 4-unit words
  {d:3,en:"achieve",he:"להשיג",pos:"v",ex:"She worked hard to <b>achieve</b> her goal.",exHe:"היא עבדה קשה כדי להשיג את המטרה שלה."},
  {d:3,en:"avoid",he:"להימנע מ-",pos:"v",syn:"stop",ex:"Try to <b>avoid</b> sugar before bed.",exHe:"נסי להימנע מסוכר לפני השינה."},
@@ -61,7 +65,11 @@ window.ALL=[
  {d:3,en:"benefit",he:"תועלת / יתרון",pos:"n",ex:"Sport has many <b>benefits</b>.",exHe:"לספורט יש יתרונות רבים."},
  {d:3,en:"rely on",he:"לסמוך על / להסתמך על",pos:"v",ex:"You can always <b>rely on</b> me.",exHe:"את תמיד יכולה לסמוך עליי."},
  {d:3,en:"suffer",he:"לסבול",pos:"v",syn:"pain",ex:"Many people <b>suffer</b> from stress.",exHe:"אנשים רבים סובלים מלחץ."},
- {d:3,en:"evidence",he:"ראיה / הוכחה",pos:"n",ex:"The police found new <b>evidence</b>.",exHe:"המשטרה מצאה ראיות חדשות."}
+ {d:3,en:"evidence",he:"ראיה / הוכחה",pos:"n",ex:"The police found new <b>evidence</b>.",exHe:"המשטרה מצאה ראיות חדשות."},
+ {d:3,en:"afford",he:"להרשות לעצמו (כספית)",pos:"v",ex:"Many families can't <b>afford</b> a new car.",exHe:"משפחות רבות לא יכולות להרשות לעצמן מכונית חדשה."},
+ {d:3,en:"ashamed",he:"מתבייש",pos:"adj",ex:"He was <b>ashamed</b> of his mistake.",exHe:"הוא התבייש בטעות שלו."},
+ {d:3,en:"confident",he:"בטוח בעצמו",pos:"adj",ex:"She felt <b>confident</b> before the exam.",exHe:"היא הרגישה בטוחה בעצמה לפני המבחן."},
+ {d:3,en:"purpose",he:"מטרה / תכלית",pos:"n",ex:"The <b>purpose</b> of the meeting was to plan the trip.",exHe:"מטרת הפגישה הייתה לתכנן את הטיול."}
 ].map(w=>({box:1,...w}));
 /* Decks: level 1 = easy, 2 = medium, 3 = hard */
 window.DECKS={
