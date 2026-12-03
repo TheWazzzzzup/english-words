@@ -1,5 +1,6 @@
 "use strict";
-/* Vocabulary trainer: Leitner boxes 1-5, two modes (game = 4 options, cards = flip + self-rate).
+/* Vocabulary trainer: Leitner boxes 1-5, three modes (game = 4 options, ctx = underlined word in a sentence + 4 options,
+   cards = flip + self-rate).
    All progress lives in this browser (localStorage). */
 
 const CFG={
@@ -102,7 +103,7 @@ function deckCard(d){
     <span class="hint">${info.desc||""} · <span class="mono">${ws.length}</span> מילים</span>
     <div class="boxes" title="חדשות, ואז קופסאות 1 עד 5, ואז נלמדו"><i class="new">${fresh}</i>${counts.map((c,i)=>`<i class="b${i+1}">${c}</i>`).join("")}<i class="b5 done">✓${done}</i></div>
     <div class="deck-meta"><span>${due||fresh?[due?`<b class="mono">${due}</b> לחזרה`:"",fresh?`<b class="mono">${fresh}</b> חדשות`:""].filter(Boolean).join(" · "):"הכל בתרגול ✓ אפשר לחזק"}</span><span>${acc===null?"עוד לא התחלת":`הצלחה <b class="mono">${acc}%</b>`}</span></div>
-    <div class="deck-btns"><button class="mode primary" data-mode="game" data-deck="${d}">🎮 משחק</button><button class="mode" data-mode="cards" data-deck="${d}">🃏 כרטיסיות</button></div>
+    <div class="deck-btns"><button class="mode primary" data-mode="game" data-deck="${d}">🎮 משחק</button><button class="mode" data-mode="ctx" data-deck="${d}">📖 משפטים</button><button class="mode" data-mode="cards" data-deck="${d}">🃏 כרטיסיות</button></div>
   </div>`;
 }
 function renderHome(){
@@ -112,7 +113,7 @@ function renderHome(){
     ${due?`<button class="mixed" data-mode="game" data-deck="0"><b>🔁 חזרה מעורבת</b><span><span class="mono">${due}</span> מילים מכל החבילות מחכות לחזרה</span></button>`:""}
     <h2 class="home-title">בחרי חבילה</h2>
     ${deckIds().map(deckCard).join("")}
-    <p class="hint">טיפ: מילים חדשות קל יותר ללמוד במשחק. כשמילה כבר מוכרת, הכרטיסיות בודקות אם באמת זוכרים אותה בלי רמזים.</p>`;
+    <p class="hint">טיפ: מילים חדשות קל יותר ללמוד במשחק. במשפטים מבינים את המילה מתוך ההקשר, כמו בטקסט של הבגרות. כשמילה כבר מוכרת, הכרטיסיות בודקות אם באמת זוכרים אותה בלי רמזים.</p>`;
 }
 main.addEventListener("click",e=>{
   const m=e.target.closest("[data-mode]");if(!m)return;
@@ -129,10 +130,14 @@ function startSession(mode,queue,free,deck){
   setView(mode);prep();render();
 }
 function cur(){return R.queue[R.i]}
+const isChoice=()=>R&&(R.mode==="game"||R.mode==="ctx");
+const isRev=w=>R.mode==="game"&&boxOf(w)>=3; // sentence mode always asks for the Hebrew meaning
+const plain=h=>h.replace(/<[^>]+>/g,"");
+const speakText=()=>R&&R.mode==="ctx"&&!R.answered?plain(cur().ex):cur().en;
 function prep(){
   R.answered=null;R.flipped=false;
-  if(R.i>=R.queue.length||R.mode!=="game")return;
-  const w=cur(),rev=boxOf(w)>=3,key=rev?"en":"he";
+  if(R.i>=R.queue.length||R.mode==="cards")return;
+  const w=cur(),rev=isRev(w),key=rev?"en":"he";
   const others=shuffle(ALL.filter(x=>x.pos===w.pos&&x!==w&&x[key]!==w[key]&&!(w.syn&&x.syn===w.syn)));
   const picked=[];for(const o of others){if(!picked.some(p=>p[key]===o[key]))picked.push(o);if(picked.length===3)break}
   R.choices=shuffle([w,...picked]).map(x=>x[key]);
@@ -147,7 +152,7 @@ function finishWord(result){
   if(result==="bad")requeue(w);
 }
 function next(){R.i++;prep();render()}
-function render(){if(!R)return renderHome();if(R.i>=R.queue.length)return renderDone();R.mode==="game"?renderGame():renderCards();if(window.innerWidth>=900)renderSide()}
+function render(){if(!R)return renderHome();if(R.i>=R.queue.length)return renderDone();isChoice()?renderGame():renderCards();if(window.innerWidth>=900)renderSide()}
 
 function header(){
   return `<div class="bar"><button class="x" data-act="quit" aria-label="חזרה לבית">✕</button>
@@ -158,8 +163,9 @@ function header(){
 const exHtml=w=>`<div class="ex"><div class="e">${w.ex}</div><div class="h">${w.exHe}</div></div>`;
 
 function renderGame(){
-  const w=cur(),rev=boxOf(w)>=3,right=rev?w.en:w.he,a=R.answered;
-  const prompt=rev?`<div class="he-word">${w.he}</div>`:`<div class="en-word">${w.en}</div><button class="speak" data-act="speak" aria-label="השמעה">🔊</button>`;
+  const w=cur(),rev=isRev(w),ctx=R.mode==="ctx",right=rev?w.en:w.he,a=R.answered;
+  const prompt=ctx?`<div class="ctx-sent">${w.ex}</div><button class="speak" data-act="speak" aria-label="השמעה">🔊</button>`
+    :rev?`<div class="he-word">${w.he}</div>`:`<div class="en-word">${w.en}</div><button class="speak" data-act="speak" aria-label="השמעה">🔊</button>`;
   const box=boxOf(w);
   let fb="",fbc="feedback";
   if(a){
@@ -167,8 +173,8 @@ function renderGame(){
     else{fbc+=" bad";fb=`${a.k<0?"לא נורא":"כמעט"}. המילה חוזרת לקופסה 1 ותופיע שוב בקרוב.`}
   }
   main.innerHTML=`${header()}
-    <div class="card"><span class="dir">${rev?"עברית → אנגלית":"אנגלית → עברית"}${R.free?" · חיזוק":""} · קופסה ${a?(a.box||box):box}</span>${prompt}
-      ${a&&rev?`<div class="small-en">${w.en} <button class="speak" data-act="speak" aria-label="השמעה">🔊</button></div>`:""}${a?exHtml(w):""}</div>
+    <div class="card"><span class="dir">${ctx?"מה פירוש המילה המסומנת?":rev?"עברית → אנגלית":"אנגלית → עברית"}${R.free?" · חיזוק":""} · קופסה ${a?(a.box||box):box}</span>${prompt}
+      ${a&&(rev||ctx)?`<div class="small-en">${w.en}${ctx?` = ${w.he}`:` <button class="speak" data-act="speak" aria-label="השמעה">🔊</button>`}</div>`:""}${a?(ctx?`<div class="ex"><div class="h">${w.exHe}</div></div>`:exHtml(w)):""}</div>
     <div class="opts">${R.choices.map((c,k)=>{
       let cls="opt"+(rev?" en":"");
       if(a){if(c===right)cls+=" right"+(a.ok?" pop":"");else if(k===a.k)cls+=" wrong";else cls+=" dim"}
@@ -178,8 +184,8 @@ function renderGame(){
     <div class="keys"><span><kbd>1</kbd>–<kbd>4</kbd> לבחור</span><span><kbd>Enter</kbd> להמשיך</span><span><kbd>S</kbd> להשמיע</span><span><kbd>Esc</kbd> יציאה</span></div>`;
 }
 function answer(k){
-  if(!R||R.mode!=="game"||R.answered)return;
-  const w=cur(),right=boxOf(w)>=3?w.en:w.he,ok=k>=0&&R.choices[k]===right;
+  if(!isChoice()||R.answered)return;
+  const w=cur(),right=isRev(w)?w.en:w.he,ok=k>=0&&R.choices[k]===right;
   const boxBefore=boxOf(w);
   R.combo=ok?R.combo+1:0;
   finishWord(ok?"ok":"bad");
@@ -273,7 +279,7 @@ main.addEventListener("click",e=>{
   const opt=e.target.closest(".opt");if(opt&&!opt.disabled){answer(+opt.dataset.k);return}
   const el=e.target.closest("[data-act]");if(!el)return;
   const act=el.dataset.act;
-  if(act==="speak"){e.stopPropagation();if(R&&R.i<R.queue.length)say(cur().en);return}
+  if(act==="speak"){e.stopPropagation();if(R&&R.i<R.queue.length)say(speakText());return}
   if(act==="quit"||act==="home"){go("home");return}
   if(act==="idk"){answer(-1);return}
   if(act==="next"){next();return}
@@ -290,8 +296,8 @@ document.addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT")return;
   if(e.key==="Escape"&&R){go("home");return}
   if(!R||R.i>=R.queue.length)return;
-  if(e.code==="KeyS"){say(cur().en);return}
-  if(R.mode==="game"){
+  if(e.code==="KeyS"){say(speakText());return}
+  if(isChoice()){
     const m=e.code.match(/^(?:Digit|Numpad)([1-4])$/);
     if(m&&!R.answered){answer(+m[1]-1);return}
     if(e.key==="Enter"&&R.answered){e.preventDefault();next()}

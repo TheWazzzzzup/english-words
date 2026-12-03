@@ -4,6 +4,8 @@ A small static web app for learning English vocabulary for the Israeli Bagrut.
 It runs in the browser on a phone or a computer, with no install and no account.
 
 - **Game:** pick the right translation out of 4 options.
+- **Sentences:** an English sentence with one word underlined; pick its Hebrew meaning out of 4
+  (understanding a word from context, as in the Bagrut texts).
 - **Cards:** flip a card (word, meaning, example sentence, pronunciation) and rate yourself.
 - **Spaced repetition:** Leitner boxes 1–5. A right answer moves a word up a box and
   it comes back after 1, 3, 7 or 14 days. A wrong answer sends it back to box 1.
